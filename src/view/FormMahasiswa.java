@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import javax.swing.JOptionPane;
 import javax.swing.table.DefaultTableModel;
 import model.Mahasiswa;
+import model.MahasiswaRepository;
 
 /**
  *
@@ -15,6 +16,8 @@ import model.Mahasiswa;
 public class FormMahasiswa extends javax.swing.JFrame {
     
     private final ArrayList<Mahasiswa> daftarMahasiswa = new ArrayList<>();
+    // Penyimpanan data ke file CSV (pengganti database)
+    private final MahasiswaRepository repository = new MahasiswaRepository();
     private DefaultTableModel tableModel;
     private int selectedIndex = -1;
     
@@ -25,9 +28,15 @@ public class FormMahasiswa extends javax.swing.JFrame {
      */
     public FormMahasiswa() {
         initComponents();
-        String[] kolom = {"No", "NIM", "Nama Mahasiswa", "Program Studi", "IPK"};
+        muatDataTersimpan();
+        String[] kolom = {"No", "NIM", "Nama Mahasiswa", "Program Studi", "IPK", "Predikat"};
         tableModel = new DefaultTableModel(kolom, 0);
         tblMahasiswa.setModel(tableModel);
+        // Lebar kolom: No sempit, Predikat cukup lebar untuk "Sangat Memuaskan"
+        int[] lebar = {40, 90, 150, 130, 55, 130};
+        for (int i = 0; i < lebar.length; i++) {
+            tblMahasiswa.getColumnModel().getColumn(i).setPreferredWidth(lebar[i]);
+        }
         tampilData();
     }
         private void tampilData() {
@@ -37,7 +46,7 @@ public class FormMahasiswa extends javax.swing.JFrame {
 
     for (Mahasiswa m : daftarMahasiswa) {
         Object[] baris = {
-            no++, m.getNim(), m.getNama(), m.getProdi(), String.format("%.2f", m.getIpk())
+            no++, m.getNim(), m.getNama(), m.getProdi(), String.format("%.2f", m.getIpk()), m.getPredikat()
         };
         tableModel.addRow(baris);
         totalIpk += m.getIpk();
@@ -47,6 +56,39 @@ public class FormMahasiswa extends javax.swing.JFrame {
     double rata = (jumlah == 0) ? 0.0 : (totalIpk / jumlah);
     lblJumlah.setText(jumlah + " Mahasiswa");
     lblRataIpk.setText(String.format("%.2f", rata));
+}
+
+// Memuat data dari file saat aplikasi dibuka
+private void muatDataTersimpan() {
+    try {
+        daftarMahasiswa.addAll(repository.muat());
+    } catch (java.io.IOException e) {
+        JOptionPane.showMessageDialog(this, "Gagal membaca data tersimpan: " + e.getMessage(),
+            "Error File", JOptionPane.ERROR_MESSAGE);
+    }
+}
+
+// Menyimpan seluruh data ke file; dipanggil setiap ada tambah/ubah/hapus
+private void simpanData() {
+    try {
+        repository.simpan(daftarMahasiswa);
+    } catch (java.io.IOException e) {
+        JOptionPane.showMessageDialog(this, "Gagal menyimpan data: " + e.getMessage(),
+            "Error File", JOptionPane.ERROR_MESSAGE);
+    }
+}
+
+// Tugas 9.1 - cek NIM duplikat memakai perulangan for-each.
+// indeksDiabaikan = baris yang sedang diubah (-1 jika menambah data baru)
+private boolean nimSudahTerdaftar(String nim, int indeksDiabaikan) {
+    int i = 0;
+    for (Mahasiswa m : daftarMahasiswa) {
+        if (i != indeksDiabaikan && m.getNim().equals(nim)) {
+            return true;
+        }
+        i++;
+    }
+    return false;
 }
 
 private void resetForm() {
@@ -87,6 +129,7 @@ private void resetForm() {
         jLabel5 = new javax.swing.JLabel();
         jLabel6 = new javax.swing.JLabel();
         jLabel7 = new javax.swing.JLabel();
+        btnKeluar = new javax.swing.JButton();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
 
@@ -102,21 +145,27 @@ private void resetForm() {
         jLabel4.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
         jLabel4.setText("Program Studi");
 
-        btnTambah.setBackground(new java.awt.Color(0, 204, 0));
+        btnTambah.setBackground(new java.awt.Color(0, 153, 51));
         btnTambah.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
         btnTambah.setForeground(new java.awt.Color(255, 255, 255));
         btnTambah.setText("Tambah");
         btnTambah.addActionListener(this::btnTambahActionPerformed);
 
+        btnUbah.setBackground(new java.awt.Color(255, 153, 0));
         btnUbah.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
+        btnUbah.setForeground(new java.awt.Color(255, 255, 255));
         btnUbah.setText("Ubah");
         btnUbah.addActionListener(this::btnUbahActionPerformed);
 
+        btnHapus.setBackground(new java.awt.Color(204, 0, 0));
         btnHapus.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
+        btnHapus.setForeground(new java.awt.Color(255, 255, 255));
         btnHapus.setText("Hapus");
         btnHapus.addActionListener(this::btnHapusActionPerformed);
 
+        btnReset.setBackground(new java.awt.Color(0, 153, 153));
         btnReset.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
+        btnReset.setForeground(new java.awt.Color(255, 255, 255));
         btnReset.setText("Reset");
         btnReset.addActionListener(this::btnResetActionPerformed);
 
@@ -132,25 +181,32 @@ private void resetForm() {
         cmbProdi.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
         cmbProdi.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Sistem Informasi", "Teknik Sipil", "Teknik Mesin", "Teknik Industri", " " }));
 
-        lblJumlah.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
-        lblJumlah.setForeground(new java.awt.Color(204, 0, 204));
+        lblJumlah.setFont(new java.awt.Font("Tw Cen MT", 1, 15)); // NOI18N
+        lblJumlah.setForeground(new java.awt.Color(153, 0, 153));
+        lblJumlah.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         lblJumlah.setText("0 Mahasiswa");
+        lblJumlah.setBorder(new javax.swing.border.SoftBevelBorder(javax.swing.border.BevelBorder.RAISED));
 
-        lblRataIpk.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
-        lblRataIpk.setForeground(new java.awt.Color(0, 204, 0));
+        lblRataIpk.setBackground(new java.awt.Color(204, 204, 204));
+        lblRataIpk.setFont(new java.awt.Font("Tw Cen MT", 1, 15)); // NOI18N
+        lblRataIpk.setForeground(new java.awt.Color(0, 153, 0));
+        lblRataIpk.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         lblRataIpk.setText("0.00");
+        lblRataIpk.setBorder(new javax.swing.border.SoftBevelBorder(javax.swing.border.BevelBorder.RAISED));
 
+        tblMahasiswa.setBackground(new java.awt.Color(0, 153, 51));
+        tblMahasiswa.setBorder(new javax.swing.border.SoftBevelBorder(javax.swing.border.BevelBorder.RAISED));
+        tblMahasiswa.setForeground(new java.awt.Color(255, 255, 255));
         tblMahasiswa.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
-                {null, null, null, null},
-                {null, null, null, null},
-                {null, null, null, null},
-                {null, null, null, null}
+
             },
             new String [] {
-                "Title 1", "Title 2", "Title 3", "Title 4"
+                "No", "NIM", "Nama Mahasiswa", "Program Studi", "IPK", "Predikat"
             }
         ));
+        tblMahasiswa.setGridColor(new java.awt.Color(0, 0, 0));
+        tblMahasiswa.setShowGrid(true);
         tblMahasiswa.addMouseListener(new java.awt.event.MouseAdapter() {
             public void mouseClicked(java.awt.event.MouseEvent evt) {
                 tblMahasiswaMouseClicked(evt);
@@ -158,74 +214,76 @@ private void resetForm() {
         });
         jScrollPane1.setViewportView(tblMahasiswa);
 
-        jLabel5.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
+        jLabel5.setFont(new java.awt.Font("Segoe UI", 1, 15)); // NOI18N
         jLabel5.setText("Total Data");
 
-        jLabel6.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
+        jLabel6.setFont(new java.awt.Font("Segoe UI", 1, 15)); // NOI18N
         jLabel6.setText("Rata - rata IPK");
 
         jLabel7.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
         jLabel7.setText("DATA MAHASISWA");
+        jLabel7.setBorder(new javax.swing.border.SoftBevelBorder(javax.swing.border.BevelBorder.RAISED));
+
+        btnKeluar.setBackground(new java.awt.Color(153, 0, 0));
+        btnKeluar.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
+        btnKeluar.setForeground(new java.awt.Color(255, 255, 255));
+        btnKeluar.setText("Keluar");
+        btnKeluar.addActionListener(this::btnKeluarActionPerformed);
 
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
         getContentPane().setLayout(layout);
         layout.setHorizontalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(layout.createSequentialGroup()
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                .addGap(77, 77, 77)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
+                    .addComponent(jScrollPane1, javax.swing.GroupLayout.Alignment.LEADING)
                     .addGroup(layout.createSequentialGroup()
-                        .addGap(77, 77, 77)
+                        .addGap(0, 0, Short.MAX_VALUE)
+                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                            .addComponent(lblJumlah, javax.swing.GroupLayout.PREFERRED_SIZE, 104, javax.swing.GroupLayout.PREFERRED_SIZE)
+                            .addComponent(jLabel5))
+                        .addGap(192, 192, 192)
+                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                            .addGroup(layout.createSequentialGroup()
+                                .addComponent(jLabel6, javax.swing.GroupLayout.PREFERRED_SIZE, 112, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                .addGap(63, 63, 63)
+                                .addComponent(btnKeluar))
+                            .addComponent(lblRataIpk, javax.swing.GroupLayout.PREFERRED_SIZE, 63, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                    .addGroup(javax.swing.GroupLayout.Alignment.LEADING, layout.createSequentialGroup()
                         .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
                             .addGroup(javax.swing.GroupLayout.Alignment.LEADING, layout.createSequentialGroup()
                                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                                     .addComponent(jLabel2)
                                     .addComponent(jLabel1, javax.swing.GroupLayout.PREFERRED_SIZE, 37, javax.swing.GroupLayout.PREFERRED_SIZE)
                                     .addComponent(btnTambah, javax.swing.GroupLayout.PREFERRED_SIZE, 147, javax.swing.GroupLayout.PREFERRED_SIZE))
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                                .addGap(6, 6, 6)
+                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
+                                    .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                                        .addComponent(txtIpk, javax.swing.GroupLayout.PREFERRED_SIZE, 72, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                        .addComponent(jLabel4, javax.swing.GroupLayout.PREFERRED_SIZE, 118, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                        .addComponent(jLabel3, javax.swing.GroupLayout.PREFERRED_SIZE, 37, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                        .addComponent(cmbProdi, javax.swing.GroupLayout.PREFERRED_SIZE, 266, javax.swing.GroupLayout.PREFERRED_SIZE))
                                     .addGroup(layout.createSequentialGroup()
-                                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 10, Short.MAX_VALUE)
                                         .addComponent(btnUbah, javax.swing.GroupLayout.PREFERRED_SIZE, 144, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
-                                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                            .addComponent(txtIpk, javax.swing.GroupLayout.PREFERRED_SIZE, 255, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                            .addGroup(layout.createSequentialGroup()
-                                                .addComponent(btnHapus, javax.swing.GroupLayout.PREFERRED_SIZE, 142, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
-                                                .addComponent(btnReset, javax.swing.GroupLayout.PREFERRED_SIZE, 101, javax.swing.GroupLayout.PREFERRED_SIZE))
-                                            .addComponent(jLabel3, javax.swing.GroupLayout.PREFERRED_SIZE, 37, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                                    .addGroup(layout.createSequentialGroup()
-                                        .addGap(166, 166, 166)
-                                        .addComponent(jLabel4)
-                                        .addGap(0, 0, Short.MAX_VALUE))))
+                                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                                        .addComponent(btnHapus, javax.swing.GroupLayout.PREFERRED_SIZE, 142, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                                        .addComponent(btnReset, javax.swing.GroupLayout.PREFERRED_SIZE, 117, javax.swing.GroupLayout.PREFERRED_SIZE))))
+                            .addComponent(txtNim, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.PREFERRED_SIZE, 112, javax.swing.GroupLayout.PREFERRED_SIZE)
+                            .addComponent(txtNama, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.PREFERRED_SIZE, 222, javax.swing.GroupLayout.PREFERRED_SIZE)
                             .addGroup(layout.createSequentialGroup()
-                                .addGap(0, 0, Short.MAX_VALUE)
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(lblJumlah, javax.swing.GroupLayout.PREFERRED_SIZE, 82, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                    .addComponent(jLabel5, javax.swing.GroupLayout.PREFERRED_SIZE, 74, javax.swing.GroupLayout.PREFERRED_SIZE))
-                                .addGap(214, 214, 214)
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(lblRataIpk, javax.swing.GroupLayout.PREFERRED_SIZE, 111, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                    .addComponent(jLabel6, javax.swing.GroupLayout.PREFERRED_SIZE, 100, javax.swing.GroupLayout.PREFERRED_SIZE))
-                                .addGap(136, 136, 136))
-                            .addComponent(jScrollPane1, javax.swing.GroupLayout.Alignment.LEADING)
-                            .addGroup(layout.createSequentialGroup()
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
-                                    .addComponent(txtNama, javax.swing.GroupLayout.DEFAULT_SIZE, 238, Short.MAX_VALUE)
-                                    .addComponent(txtNim))
-                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                                .addComponent(cmbProdi, javax.swing.GroupLayout.PREFERRED_SIZE, 255, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                        .addGap(121, 121, 121))
-                    .addGroup(layout.createSequentialGroup()
-                        .addGap(270, 270, 270)
-                        .addComponent(jLabel7, javax.swing.GroupLayout.PREFERRED_SIZE, 205, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                .addGap(24, 24, 24))
+                                .addComponent(jLabel7)
+                                .addGap(271, 271, 271)))
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 2, Short.MAX_VALUE)))
+                .addGap(145, 145, 145))
         );
         layout.setVerticalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(layout.createSequentialGroup()
-                .addGap(19, 19, 19)
+                .addGap(42, 42, 42)
                 .addComponent(jLabel7)
-                .addGap(41, 41, 41)
+                .addGap(18, 18, 18)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(jLabel1)
                     .addComponent(jLabel3))
@@ -252,12 +310,13 @@ private void resetForm() {
                 .addGap(18, 18, 18)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(jLabel5)
-                    .addComponent(jLabel6))
+                    .addComponent(jLabel6)
+                    .addComponent(btnKeluar))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(lblJumlah)
                     .addComponent(lblRataIpk))
-                .addContainerGap(231, Short.MAX_VALUE))
+                .addContainerGap(215, Short.MAX_VALUE))
         );
 
         pack();
@@ -282,7 +341,15 @@ private void resetForm() {
                 "IPK Tidak Valid", JOptionPane.WARNING_MESSAGE);
             return;
         }
+        // Tugas 9.1: tolak NIM yang sudah terdaftar sebelum add(...)
+        if (nimSudahTerdaftar(nim, -1)) {
+            JOptionPane.showMessageDialog(this, "NIM " + nim + " sudah terdaftar!",
+                "NIM Duplikat", JOptionPane.WARNING_MESSAGE);
+            txtNim.requestFocus();
+            return;
+        }
         daftarMahasiswa.add(new Mahasiswa(nim, nama, prodi, ipk));
+        simpanData();
         tampilData();
         resetForm();
     } catch (NumberFormatException e) {
@@ -328,12 +395,19 @@ private void resetForm() {
             JOptionPane.showMessageDialog(this, "IPK harus di rentang 0.00 - 4.00!");
             return;
         }
+        if (nimSudahTerdaftar(txtNim.getText().trim(), selectedIndex)) {
+            JOptionPane.showMessageDialog(this, "NIM " + txtNim.getText().trim() + " sudah terdaftar!",
+                "NIM Duplikat", JOptionPane.WARNING_MESSAGE);
+            txtNim.requestFocus();
+            return;
+        }
         Mahasiswa m = daftarMahasiswa.get(selectedIndex);
         m.setNim(txtNim.getText().trim());
         m.setNama(txtNama.getText().trim());
         m.setProdi(String.valueOf(cmbProdi.getSelectedItem()));
         m.setIpk(ipk);
 
+        simpanData();
         tampilData();
         resetForm();
     } catch (NumberFormatException e) {
@@ -353,6 +427,7 @@ private void resetForm() {
 
     if (jawab == JOptionPane.YES_OPTION) {
         daftarMahasiswa.remove(selectedIndex);
+        simpanData();
         tampilData();
         resetForm();
     }
@@ -362,6 +437,11 @@ private void resetForm() {
         // TODO add your handling code here:
         resetForm();
     }//GEN-LAST:event_btnResetActionPerformed
+
+    private void btnKeluarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnKeluarActionPerformed
+        // TODO add your handling code here:
+        dispose();
+    }//GEN-LAST:event_btnKeluarActionPerformed
 
     /**
      * @param args the command line arguments
@@ -390,6 +470,7 @@ private void resetForm() {
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton btnHapus;
+    private javax.swing.JButton btnKeluar;
     private javax.swing.JButton btnReset;
     private javax.swing.JButton btnTambah;
     private javax.swing.JButton btnUbah;

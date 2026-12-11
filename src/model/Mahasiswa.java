@@ -28,6 +28,18 @@ public class Mahasiswa {
     public String getProdi() { return prodi; }
     public double getIpk()   { return ipk; }
 
+    // Tugas 9.1 - predikat kelulusan berdasarkan IPK
+    // Cumlaude >= 3.51, Sangat Memuaskan >= 3.00, Memuaskan < 3.00
+    public String getPredikat() {
+        if (ipk >= 3.51) {
+            return "Cumlaude";
+        } else if (ipk >= 3.00) {
+            return "Sangat Memuaskan";
+        } else {
+            return "Memuaskan";
+        }
+    }
+
     public void setNim(String nim)     { this.nim = nim; }
     public void setNama(String nama)   { this.nama = nama; }
     public void setProdi(String prodi) { this.prodi = prodi; }
